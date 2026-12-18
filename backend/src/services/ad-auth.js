@@ -2,7 +2,6 @@
 
 /**
  * 學校帳號密碼驗證 (校內認證服務 REST API)
- * 取代舊系統 User/login 中的 SOAP 呼叫 (GetOITAuthenticationConnect)。
  *
  * POST AUTH_API_URL，Header X-Auth-Key 帶 API 金鑰，內容 { Account, Password }，回應 JSON：
  *   { Ok: true,  Code: 'OK', Result: 'True 登入成功', ... }                  驗證通過

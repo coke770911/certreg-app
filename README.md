@@ -1,6 +1,6 @@
 # 證照報名系統 (certreg-app)
 
-> 目前版本：`0.1.7`（每次 push 前以 `npm run version:bump` 遞增，規則見下方「版本號」）
+> 目前版本：`0.1.8`（每次 push 前以 `npm run version:bump` 遞增，規則見下方「版本號」）
 
 將舊有 PHP 證照報名系統（`D:\project\lrs`，CodeIgniter 3）重構為 Node.js + Vue 3 架構。
 
@@ -94,7 +94,7 @@ certreg-app/
 | `npm --prefix backend run db:setup` | 建立測試資料庫結構與虛構資料（加 `-- --reset` 重建；正式環境拒絕執行） |
 | `npm --prefix backend run db:inspect` | 以唯讀方式盤點舊正式資料庫（`LEGACY_DB_*`）的資料表結構 |
 | `npm --prefix backend run db:migrate-test` | 將 `backend/database/pending-production-changes.sql` 套用到測試資料庫（以 `GO` 分段、可重複執行，含舊資料回填；正式環境拒絕執行）。`db:sync-legacy` 會自動套用，通常不需另外執行 |
-| `npm --prefix backend run db:sync-legacy` | 把舊正式資料庫（`LEGACY_DB_*`，唯讀）的資料一次同步到**新正式資料庫與測試資料庫**。不加參數只預覽各表筆數；執行需加 `-- --yes --confirm=<新正式資料庫名稱>`；`--target=test` 或 `--target=production` 只處理其中一個（只同步測試庫時只需 `--yes`）。流程：結構檢查（測試庫自動套用 `pending-production-changes.sql`；新正式庫缺欄位時拒絕）→ 舊資料只讀一次 → 各目標單一交易清空後寫入、保留原編號、逐筆比對 → 回填新欄位（例如 `ap_le_id`）。不複製 v_UserData；舊正式庫沒有 `RegPrice` 時清空目標的價格資料，所有考試改以原價計算。**會以舊資料取代目標的全部資料，新正式庫只應在上線切換前執行**；同步後測試庫含真實個資，請勿外流 |
+| `npm --prefix backend run db:sync-legacy` | 把舊正式資料庫（`LEGACY_DB_*`，唯讀）的資料一次同步到**新正式資料庫與測試資料庫**。不加參數只預覽各表筆數；執行需加 `-- --yes --confirm=<新正式資料庫名稱>`；`--target=test` 或 `--target=production` 只處理其中一個（只同步測試庫時只需 `--yes`）；`TEST_DB_HOST` 留空（沒有測試資料庫）時，未指定 `--target` 只同步新正式資料庫。流程：結構檢查（測試庫自動套用 `pending-production-changes.sql`；新正式庫缺欄位時拒絕）→ 舊資料只讀一次 → 各目標單一交易清空後寫入、保留原編號、逐筆比對 → 回填新欄位（例如 `ap_le_id`）。不複製 v_UserData；舊正式庫沒有 `RegPrice` 時清空目標的價格資料，所有考試改以原價計算。**會以舊資料取代目標的全部資料，新正式庫只應在上線切換前執行**；同步後測試庫含真實個資，請勿外流 |
 
 ## 以 PM2 常駐執行（正式機）
 
@@ -138,7 +138,7 @@ pm2 save
 | `JWT_SECRET` / `JWT_EXPIRES_IN` | 登入憑證簽章金鑰與有效期限 |
 | `DB_ENCRYPT` / `DB_TRUST_SERVER_CERTIFICATE` / `DB_LOGGING` | 資料庫連線進階選項 |
 | `AUTH_PROVIDER` | `ad`（校內認證服務 REST API）/ `dev`（開發用，任意密碼）；留空時正式環境為 `ad`、其餘為 `dev`，正式環境禁止 `dev` |
-| `AUTH_API_URL` / `AUTH_API_KEY` | 校內認證服務 REST API 網址（須 https）與 API 金鑰（以 `X-Auth-Key` Header 送出；機密，只放 `.env`）。`AUTH_PROVIDER=ad` 時必填。舊的 SOAP 設定 `AD_AUTH_URL` / `AD_AUTH_NAMESPACE` 已停用，`.env` 仍保留時啟動會提示可移除 |
+| `AUTH_API_URL` / `AUTH_API_KEY` | 校內認證服務 REST API 網址（須 https）與 API 金鑰（以 `X-Auth-Key` Header 送出；機密，只放 `.env`）。`AUTH_PROVIDER=ad` 時必填 |
 | `LOGIN_CAPTCHA` | 登入是否需要圖片驗證碼（預設 `true`）；只有 `development` / `test` 可設為 `false`，正式環境一律需要 |
 | `TRUST_PROXY` | 部署於 IIS / Nginx 反向代理之後時設定（例如 `loopback`） |
 | `DATA_DIR` | 系統日誌與權限設定的存放目錄，留空為 `backend/data` |

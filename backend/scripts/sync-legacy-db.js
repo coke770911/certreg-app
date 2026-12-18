@@ -10,6 +10,7 @@
  *   npm run db:sync-legacy -- --target=production [--yes --confirm=<PROD_DB_NAME>]
  *                                                            只預覽 / 同步新正式資料庫
  *   目標含新正式資料庫時，--confirm 須填新正式資料庫名稱，避免誤執行。
+ *   TEST_DB_HOST 留空 (沒有測試資料庫) 時，未指定 --target 只同步新正式資料庫。
  *
  * 流程 (每個目標各自一個交易，失敗即整批還原，不影響另一個目標)：
  *   1. 結構檢查：測試資料庫先套用 database/pending-production-changes.sql (可重複執行)；
@@ -128,16 +129,19 @@ function literal(value) {
 const pick = (row, columns) => JSON.stringify(columns.map((c) => row[c.name]));
 
 /**
- * 解析命令列參數
+ * 解析命令列參數；未指定 --target 時，TEST_DB_HOST 留空 (沒有測試資料庫) 就只同步新正式資料庫
  * @param {string[]} argv
+ * @param {NodeJS.ProcessEnv} env
  * @returns {{ targets: Array<'test' | 'production'>, execute: boolean, confirm: string }}
  */
-function parseArgs(argv) {
+function parseArgs(argv, env) {
   /** @param {string} name */
   const value = (name) => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3).trim() ?? '';
   const target = value('target') || 'all';
+  /** @type {Array<'test' | 'production'>} */
+  const all = (env.TEST_DB_HOST ?? '').trim() !== '' ? ['production', 'test'] : ['production'];
   /** @type {Record<string, Array<'test' | 'production'>>} */
-  const choices = { all: ['production', 'test'], test: ['test'], production: ['production'] };
+  const choices = { all, test: ['test'], production: ['production'] };
   if (!choices[target]) throw new Error(`--target 只能是 all、test 或 production：「${target}」`);
   return { targets: choices[target], execute: argv.includes('--yes'), confirm: value('confirm') };
 }
@@ -221,7 +225,7 @@ async function main() {
   /** @type {ReturnType<typeof parseArgs>} */
   let args;
   try {
-    args = parseArgs(process.argv.slice(2));
+    args = parseArgs(process.argv.slice(2), process.env);
   } catch (err) {
     console.error(`✖ ${err.message}`);
     process.exitCode = 1;
