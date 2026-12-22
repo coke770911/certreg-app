@@ -1,6 +1,6 @@
 # 證照報名系統 (certreg-app)
 
-> 目前版本：`0.1.8`（每次 push 前以 `npm run version:bump` 遞增，規則見下方「版本號」）
+> 目前版本：`0.1.9`（每次 push 前以 `npm run version:bump` 遞增，規則見下方「版本號」）
 
 將舊有 PHP 證照報名系統（`D:\project\lrs`，CodeIgniter 3）重構為 Node.js + Vue 3 架構。
 
@@ -250,7 +250,9 @@ pm2 save
 | 管理：證照分類修改、隱藏、排序與項目修改、隱藏（新增） | —（舊系統寫死在畫面上） | ✅ 完成（`POST /api/admin/license-groups`、`PUT /api/admin/license-groups/:id`、`PUT /api/admin/license-groups/:id/hidden`、`POST /api/admin/license-groups/:id/move`、`PUT /api/admin/licenses/:id`、`PUT /api/admin/licenses/:id/hidden`） |
 | 管理：繳費處理（已繳費／未繳費／免繳費／退費／取消報名） | `Manage/checkPay`、`payProcess` | ✅ 完成（`GET /api/admin/exams/:id/applicants`、`POST /api/admin/exams/:id/payments`） |
 | 管理：成績處理 | `Manage/inpScore`、`scoreProcess` | ✅ 完成（`PUT /api/admin/exams/:id/scores`） |
+| 管理：成績處理列印、匯出 Excel | （新功能） | ✅ 完成（「列印 (A4)」以 A4 直式列印畫面上目前的成績，每頁重複表頭，只印考試項目、學號、姓名、英文姓名、成績、合格；「匯出 Excel」`GET /api/admin/exams/:id/scores/export` 匯出已儲存的成績，欄位與畫面相同（含系所班、身分證字號、聯絡電話、繳費情況）；匯出動作寫入系統日誌） |
 | 管理：報名名單匯出 Excel | `Manage/exportList` | ✅ 完成（`GET /api/admin/exams/:id/export`，改為 .xlsx） |
+| 管理：繳費處理匯出 Excel、列印 | （新功能） | ✅ 完成（繳費處理頁「列印 (A4)」以 A4 直式列印名單，每頁重複表頭；「匯出 Excel」`GET /api/admin/exams/:id/payments/export`；欄位：學號、姓名、英文姓名、身分證、考試項目、繳費金額、繳費情況；匯出動作寫入系統日誌） |
 | 管理：代印繳費單 | `Apply/ManagePrintPay` | ✅ 完成（`GET /api/admin/applications/:id/slip`） |
 | 系統資訊、系統日誌（新增） | — | ✅ 完成（`GET /api/system/status`、`GET /api/system/logs`，頁面 `/admin/system`） |
 | 管理端權限設定（新增，取代 `ADMIN_ACCOUNTS`） | — | ✅ 完成（`GET/PUT /api/system/permissions`，頁面 `/admin/permissions`） |

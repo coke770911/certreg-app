@@ -27,6 +27,8 @@ const {
   updatePayStatus,
   updateScores,
   exportApplicants,
+  exportPayments,
+  exportScores,
   getAdminDepositSlip,
 } = require('../services/admin-application-service');
 const { resolvePaymentConfig } = require('../config/payment');
@@ -101,18 +103,45 @@ router.put('/exams/:id/scores', async (req, res) => {
   res.json({ message: `已更新 ${count} 筆成績` });
 });
 
-// 名單匯出 Excel (對應 Manage/exportList)
-router.get('/exams/:id/export', async (req, res) => {
-  const id = examId(req);
-  const { buffer, filename } = await exportApplicants(id);
-  // 名單含個資，匯出動作留下紀錄
-  audit(req, 'admin', '匯出報名名單', { target: await examTarget(id), detail: filename });
+/**
+ * 送出 Excel 下載
+ * @param {import('express').Response} res
+ * @param {{ buffer: ArrayBuffer, filename: string }} file
+ */
+function sendXlsx(res, { buffer, filename }) {
   res.set({
     'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     'Content-Disposition': `attachment; filename="export.xlsx"; filename*=UTF-8''${encodeURIComponent(filename)}`,
     'Cache-Control': 'no-store',
   });
   res.send(Buffer.from(buffer));
+}
+
+// 名單匯出 Excel (對應 Manage/exportList)
+router.get('/exams/:id/export', async (req, res) => {
+  const id = examId(req);
+  const file = await exportApplicants(id);
+  // 名單含個資，匯出動作留下紀錄
+  audit(req, 'admin', '匯出報名名單', { target: await examTarget(id), detail: file.filename });
+  sendXlsx(res, file);
+});
+
+// 繳費處理匯出 Excel (學號、姓名、英文姓名、身分證、考試項目、繳費金額、繳費情況)
+router.get('/exams/:id/payments/export', async (req, res) => {
+  const id = examId(req);
+  const file = await exportPayments(id);
+  // 含身分證等個資，匯出動作留下紀錄
+  audit(req, 'admin', '匯出繳費資料', { target: await examTarget(id), detail: file.filename });
+  sendXlsx(res, file);
+});
+
+// 成績處理匯出 Excel (欄位與成績處理畫面相同)
+router.get('/exams/:id/scores/export', async (req, res) => {
+  const id = examId(req);
+  const file = await exportScores(id);
+  // 含身分證等個資，匯出動作留下紀錄
+  audit(req, 'admin', '匯出成績資料', { target: await examTarget(id), detail: file.filename });
+  sendXlsx(res, file);
 });
 
 // 代印繳費單 (對應 Apply/ManagePrintPay)

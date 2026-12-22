@@ -1,0 +1,80 @@
+/*
+ * A4 直式列印名單共用樣式 (繳費處理、成績處理)
+ * 用法：列印區塊加 class="a4-print hidden print:block"，畫面內容加 print:hidden。
+ */
+.a4-print {
+  color: #000;
+  font-size: 10pt;
+}
+.a4-print-title {
+  margin: 0 0 4mm;
+  text-align: center;
+  font-size: 15pt;
+  font-weight: 700;
+}
+.a4-print-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2mm;
+  margin: 0 0 3mm;
+}
+.a4-print-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.a4-print-table th,
+.a4-print-table td {
+  border: 1px solid #000;
+  padding: 1.2mm 1.5mm;
+  text-align: left;
+  word-break: break-all;
+}
+.a4-print-table th {
+  background: #eee;
+  font-weight: 700;
+  white-space: nowrap;
+  word-break: normal;
+}
+/* 跨頁時每頁重複表頭，且不把一列拆到兩頁 */
+.a4-print-table thead {
+  display: table-header-group;
+}
+.a4-print-table tr {
+  break-inside: avoid;
+}
+/* 學號、身分證、金額等短欄位不換行，讓姓名、考試項目等長欄位吸收寬度 */
+.a4-print-table .nowrap {
+  white-space: nowrap;
+  word-break: normal;
+}
+.a4-print-table .num {
+  text-align: right;
+}
+.a4-print-table .center {
+  text-align: center;
+}
+.a4-print-table .w-num {
+  width: 8mm;
+  text-align: center;
+}
+.a4-print-table .empty {
+  text-align: center;
+}
+.a4-print-foot {
+  margin: 3mm 0 0;
+  text-align: right;
+  font-size: 9pt;
+}
+
+@media print {
+  .a4-print-table th {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  /* A4 直式，四邊留 12mm */
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+}

@@ -225,9 +225,111 @@ async function exportApplicants(examId) {
   for (const key of ['studentNo', 'idNumber', 'phone']) sheet.getColumn(key).numFmt = '@';
 
   const buffer = await workbook.xlsx.writeBuffer();
-  // 移除 Windows 檔名不允許的字元
-  const safeName = rg.rg_name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '').trim().slice(0, 80);
-  return { buffer, filename: `${ymd(new Date())}證照報名資料-${safeName}.xlsx` };
+  return { buffer, filename: exportFilename('證照報名資料', rg.rg_name) };
+}
+
+/**
+ * 匯出檔名：日期 + 種類 + 考試名稱 (移除 Windows 檔名不允許的字元)
+ * @param {string} kind
+ * @param {string} examName
+ * @returns {string}
+ */
+function exportFilename(kind, examName) {
+  const safeName = String(examName ?? '').replace(/[\\/:*?"<>|\x00-\x1f]/g, '').trim().slice(0, 80);
+  return `${ymd(new Date())}${kind}-${safeName}.xlsx`;
+}
+
+const PAYMENT_EXPORT_COLUMNS = [
+  { header: '學號', key: 'studentNo', width: 12 },
+  { header: '姓名', key: 'name', width: 10 },
+  { header: '英文姓名', key: 'englishName', width: 20 },
+  { header: '身分證', key: 'idNumber', width: 13 },
+  { header: '考試項目', key: 'item', width: 24 },
+  { header: '繳費金額', key: 'fee', width: 10 },
+  { header: '繳費情況', key: 'pay', width: 9 },
+];
+
+/**
+ * 繳費處理匯出 Excel (欄位與繳費處理畫面相同)；回傳 { buffer, filename }
+ * @param {number} examId
+ * @returns {Promise<{ buffer: ArrayBuffer, filename: string }>}
+ */
+async function exportPayments(examId) {
+  const rg = await findExam(examId);
+  const applies = await findActiveApplies(examId);
+
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('繳費處理');
+  sheet.columns = PAYMENT_EXPORT_COLUMNS;
+  sheet.getRow(1).font = { bold: true };
+  sheet.views = [{ state: 'frozen', ySplit: 1 }];
+
+  for (const ap of applies) {
+    sheet.addRow({
+      studentNo: ap.ap_us_no,
+      name: ap.ap_us_name,
+      englishName: ap.ap_us_ename,
+      idNumber: ap.ap_us_id,
+      item: ap.ap_le_name,
+      fee: Number(ap.ap_rg_money || 0),
+      pay: PAY_STATUS[payCodeOf(ap)] ?? PAY_STATUS[0],
+    });
+  }
+  // 學號、身分證以文字儲存，避免 Excel 去掉開頭的 0；金額加千分位
+  for (const key of ['studentNo', 'idNumber']) sheet.getColumn(key).numFmt = '@';
+  sheet.getColumn('fee').numFmt = '#,##0';
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  return { buffer, filename: exportFilename('繳費資料', rg.rg_name) };
+}
+
+const SCORE_EXPORT_COLUMNS = [
+  { header: '考試項目', key: 'item', width: 24 },
+  { header: '系所班', key: 'dept', width: 20 },
+  { header: '學號', key: 'studentNo', width: 12 },
+  { header: '姓名', key: 'name', width: 10 },
+  { header: '英文姓名', key: 'englishName', width: 20 },
+  { header: '身分證字號', key: 'idNumber', width: 13 },
+  { header: '聯絡電話', key: 'phone', width: 13 },
+  { header: '繳費情況', key: 'pay', width: 9 },
+  { header: '成績', key: 'score', width: 10 },
+  { header: '是否合格', key: 'pass', width: 9 },
+];
+
+/**
+ * 成績處理匯出 Excel (欄位與成績處理畫面相同，內容為已儲存的成績)；回傳 { buffer, filename }
+ * @param {number} examId
+ * @returns {Promise<{ buffer: ArrayBuffer, filename: string }>}
+ */
+async function exportScores(examId) {
+  const rg = await findExam(examId);
+  const applies = await findActiveApplies(examId);
+
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('成績處理');
+  sheet.columns = SCORE_EXPORT_COLUMNS;
+  sheet.getRow(1).font = { bold: true };
+  sheet.views = [{ state: 'frozen', ySplit: 1 }];
+
+  for (const ap of applies) {
+    sheet.addRow({
+      item: ap.ap_le_name,
+      dept: ap.ap_us_cdept,
+      studentNo: ap.ap_us_no,
+      name: ap.ap_us_name,
+      englishName: ap.ap_us_ename,
+      idNumber: ap.ap_us_id,
+      phone: ap.ap_us_phone,
+      pay: PAY_STATUS[payCodeOf(ap)] ?? PAY_STATUS[0],
+      score: formatScore(ap.ap_score) ?? '',
+      pass: ap.ap_scorePass ? '合格' : '不合格',
+    });
+  }
+  // 學號、身分證、電話、成績以文字儲存，避免 Excel 去掉開頭的 0 或改變成績格式
+  for (const key of ['studentNo', 'idNumber', 'phone', 'score']) sheet.getColumn(key).numFmt = '@';
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  return { buffer, filename: exportFilename('成績資料', rg.rg_name) };
 }
 
 /** 管理端代印繳費單 (對應 Apply/ManagePrintPay，不限繳費狀態) */
@@ -243,5 +345,7 @@ module.exports = {
   updatePayStatus,
   updateScores,
   exportApplicants,
+  exportPayments,
+  exportScores,
   getAdminDepositSlip,
 };

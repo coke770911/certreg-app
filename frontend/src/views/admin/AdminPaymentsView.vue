@@ -1,5 +1,47 @@
 <template>
   <section>
+    <!-- 列印專用 (A4 直式)：只在列印時顯示，欄位與匯出 Excel 相同 -->
+    <div v-if="data" class="a4-print hidden print:block">
+      <h1 class="a4-print-title">繳費處理名單</h1>
+      <p class="a4-print-meta">
+        <span>{{ data.exam.name }}　{{ formatRange(data.exam.startDate, data.exam.endDate) }}</span>
+        <span>
+          報名 {{ data.summary.total }} 人　已繳費 {{ data.summary.paidCount }} 人　總計 {{ formatMoney(data.summary.paidAmount) }}
+        </span>
+      </p>
+      <table class="a4-print-table">
+        <thead>
+          <tr>
+            <th class="w-num">#</th>
+            <th>學號</th>
+            <th>姓名</th>
+            <th>英文姓名</th>
+            <th>身分證</th>
+            <th>考試項目</th>
+            <th class="num">繳費金額</th>
+            <th>繳費情況</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-if="!data.applicants.length">
+            <td colspan="8" class="empty">目前尚無資料</td>
+          </tr>
+          <tr v-for="(a, i) in data.applicants" :key="a.id">
+            <td class="w-num">{{ i + 1 }}</td>
+            <td class="nowrap">{{ a.studentNo }}</td>
+            <td>{{ a.name }}</td>
+            <td>{{ a.englishName }}</td>
+            <td class="nowrap">{{ a.idNumber }}</td>
+            <td>{{ a.item }}</td>
+            <td class="num nowrap">{{ Number(a.fee || 0).toLocaleString('zh-TW') }}</td>
+            <td class="nowrap">{{ a.payStatus }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="a4-print-foot">列印時間：{{ printedAt }}</p>
+    </div>
+
+    <div class="print:hidden">
     <RouterLink
       :to="{ name: 'admin-exams' }"
       class="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-600"
@@ -22,6 +64,8 @@
           <span class="rounded-full bg-emerald-50 px-4 py-1.5 font-medium text-emerald-700">
             總計 {{ formatMoney(data.summary.paidAmount) }}
           </span>
+          <button type="button" class="btn-outline" @click="print">列印 (A4)</button>
+          <a :href="`/api/admin/exams/${props.id}/payments/export`" class="btn-outline" download>匯出 Excel</a>
         </div>
       </div>
 
@@ -112,13 +156,15 @@
         </button>
       </div>
     </template>
+    </div>
   </section>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { apiGet, apiPost } from '@/api';
 import { formatMoney, formatRange } from '@/format';
+import '@/print-a4.css';
 
 const props = defineProps({ id: { type: String, required: true } });
 
@@ -144,6 +190,15 @@ const selected = ref([]);
 const busy = ref(false);
 const message = ref('');
 const actionError = ref('');
+
+const printedAt = ref('');
+
+/** 列印 A4 名單：先記下列印時間再開啟列印視窗 */
+async function print() {
+  printedAt.value = new Date().toLocaleString('zh-TW', { hour12: false });
+  await nextTick();
+  window.print();
+}
 
 const allSelected = computed(() => data.value.applicants.length > 0 && selected.value.length === data.value.applicants.length);
 
@@ -186,3 +241,4 @@ async function apply(act) {
   }
 }
 </script>
+
