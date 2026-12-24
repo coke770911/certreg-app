@@ -1,6 +1,6 @@
 # 證照報名系統 (certreg-app)
 
-> 目前版本：`0.1.9`（每次 push 前以 `npm run version:bump` 遞增，規則見下方「版本號」）
+> 目前版本：`0.1.10`（每次 push 前以 `npm run version:bump` 遞增，規則見下方「版本號」）
 
 將舊有 PHP 證照報名系統（`D:\project\lrs`，CodeIgniter 3）重構為 Node.js + Vue 3 架構。
 
@@ -22,6 +22,7 @@ certreg-app/
 ├─ package.json            根目錄指令（安裝、編譯、啟動）
 ├─ ecosystem.config.js     PM2 常駐執行設定（正式機用）
 ├─ scripts/bump-version.js 版本號遞增（每次 push 前執行）
+├─ scripts/deploy.ps1      部署到正式機並備份程式碼（在開發機執行）
 ├─ frontend/               Vue 3 原始碼（只負責編譯）
 │  ├─ vite.config.js       編譯輸出至 ../backend/public
 │  └─ src/
@@ -108,12 +109,29 @@ pm2 start ecosystem.config.js
 pm2 save
 ```
 
-- 更新程式後：前端有改先 `npm run build`，再 `pm2 restart certreg-app`。
+- 更新程式後：在開發機執行 `npm run deploy:prod`（見下方「部署到正式機」）；要在正式機手動處理時，前端有改先 `npm run build`，再 `pm2 restart certreg-app`。
+- 通訊埠被占用時程式會直接結束並寫入錯誤日誌，不會顯示「已啟動」。
 - 查看輸出：`pm2 logs certreg-app`；PM2 的輸出檔在根目錄 `logs/`（不提交版控），系統日誌仍在 `backend/data/logs/`。
 - **只能單一程序**（`exec_mode: fork`、`instances: 1`）：系統日誌與權限設定寫入本機檔案、登入失敗次數記在記憶體，開多個程序會互相衝突。
 - 關閉時程式會先寫入「伺服器關閉」日誌再結束；Windows 上 PM2 以 `shutdown` 訊息通知（`shutdown_with_message`），最多等 10 秒。
 - 啟動 10 秒內就結束（例如 `.env` 設定錯誤）視為失敗，連續 10 次即停止重試，請用 `pm2 logs` 查看原因。
 - 開機自動啟動：Linux 用 `pm2 startup`；Windows 可搭配 `pm2-installer` 或工作排程器執行 `pm2 resurrect`。
+
+## 部署到正式機
+
+在已加入網域的開發機執行（需 PowerShell 7），以目前登入的網域帳號透過 WinRM 連線，不需輸入密碼：
+
+```bash
+npm run deploy:check   # 只檢查，不做任何變更
+npm run deploy:prod    # 部署並備份
+```
+
+1. 檢查本機在 `main`、沒有未提交的變更，且與 GitHub 相同（要先 push 才能部署）。
+2. 正式機更新到同一個提交、安裝套件、編譯前端、以 PM2 重新啟動（網站會短暫中斷）。不會更動正式機的 `backend/.env` 與 `backend/data/`；有新增設定項目時須先手動補上。
+3. 確認占用通訊埠的是 PM2 管理的程序，且 `/api/health` 正常；上次殘留的舊程序會自動結束，通訊埠被其他程式占用時則停止並報錯。
+4. 部署成功後，把該版本的程式碼壓縮到備份資料夾：`系統名稱yyyymmdd.zip`，同一天的第二份起加 `-1`、`-2`。只含版控內的檔案，不含 `.env` 與 `backend/data/`。
+
+主機名稱、目錄與備份路徑由開發機 `backend/.env` 的 `DEPLOY_*` 設定。部署失敗時不會自動還原，錯誤訊息會列出更新前的版本。
 
 ## 版本號
 
@@ -142,6 +160,7 @@ pm2 save
 | `LOGIN_CAPTCHA` | 登入是否需要圖片驗證碼（預設 `true`）；只有 `development` / `test` 可設為 `false`，正式環境一律需要 |
 | `TRUST_PROXY` | 部署於 IIS / Nginx 反向代理之後時設定（例如 `loopback`） |
 | `DATA_DIR` | 系統日誌與權限設定的存放目錄，留空為 `backend/data` |
+| `DEPLOY_*` | 遠端部署與程式碼備份設定，只有開發機執行 `npm run deploy:prod` 時使用 |
 | `PAY_ACCOUNT_NAME` / `PAY_BANK_ACCOUNT` / `PAY_BANK_NAME` / `PAY_BANK_BRANCH` | 繳費單收款戶名、14 碼帳號、銀行與分行（不寫在程式碼中） |
 | `PAY_BANK_CODE` | 收款銀行代碼 3 碼，TWQR 線上轉帳的轉入行（轉入帳號即 `PAY_BANK_ACCOUNT`）；留空則不提供 TWQR 線上轉帳 |
 

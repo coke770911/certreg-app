@@ -17,7 +17,14 @@ const dbConfig = resolveDbConfig();
 const authConfig = resolveAuthConfig();
 const { port, source: portSource, ignored: ignoredPort } = resolvePort(envFile);
 
-const server = app.listen(port, () => {
+const server = app.listen(port, (/** @type {Error | undefined} */ err) => {
+  // Express 5 會把監聽失敗 (例如通訊埠被占用) 傳進這裡；不可當成啟動成功，結束後由 PM2 重試
+  if (err) {
+    console.error(`[LRS] 無法使用通訊埠 ${port}，伺服器未啟動：${err.message}`);
+    logError(err);
+    flushLogs().finally(() => process.exit(1));
+    return;
+  }
   if (ignoredPort) {
     console.warn(`[LRS] 偵測到外部環境變數 PORT=${ignoredPort}，已忽略，改用 .env 的 PORT=${port}`);
   }
@@ -64,7 +71,11 @@ const shutdown = () => {
   if (shuttingDown) return;
   shuttingDown = true;
   writeLog({ category: 'system', action: '伺服器關閉' });
-  flushLogs().finally(() => server.close(() => process.exit(0)));
+  flushLogs().finally(() => {
+    server.close(() => process.exit(0));
+    // 瀏覽器或反向代理的連線遲遲不結束時，5 秒後強制關閉，避免舊程序占住通訊埠 (PM2 最多等 10 秒)
+    setTimeout(() => process.exit(0), 5000).unref();
+  });
 };
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
