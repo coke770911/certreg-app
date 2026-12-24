@@ -103,7 +103,7 @@ Write-Host "  備份檔名 $(Split-Path -Leaf (Get-BackupPath $config.DEPLOY_BAC
   [string]$before = Invoke-Step 'git rev-parse HEAD'
   if (Invoke-Step 'git status --porcelain --untracked-files=no') { throw '正式機的程式碼被直接修改過，請先處理再部署' }
   [int]$appPid = Get-AppPid
-  if ($appPid -eq 0) { throw "PM2 沒有執行中的 $app" }
+  if ((Invoke-Step "node `"$($Config.DEPLOY_PM2_BIN)`" jlist") -notmatch "`"name`":`"$app`"") { throw "PM2 沒有 $app" }
   [int]$portPid = Get-PortPid $port
   "  目前版本 $($before.Substring(0, 7))，PM2 程序 $appPid，占用 $port 埠的程序 $portPid"
   if ($portPid -ne $appPid) { '  ⚠ 占用通訊埠的不是 PM2 目前管理的程序，對外服務的可能是舊版程式 (部署時會處理)' }
@@ -119,28 +119,31 @@ Write-Host "  備份檔名 $(Split-Path -Leaf (Get-BackupPath $config.DEPLOY_BAC
   [void](Invoke-Step 'npm run build')
 
   '── 重新啟動'
-  [void](Invoke-Step "node `"$($Config.DEPLOY_PM2_BIN)`" restart $app")
+  # 先停止再啟動，不用 restart：埠被舊程序占住時 PM2 會自動重試，兩邊同時啟動會多出一個不受管理的程序
+  [void](Invoke-Step "node `"$($Config.DEPLOY_PM2_BIN)`" stop $app")
+  [datetime]$deadline = (Get-Date).AddSeconds(15)
+  while (($portPid = Get-PortPid $port) -ne 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
+  if ($portPid -ne 0) {
+    # 只結束殘留的舊程序：必須是同一個 PM2 服務啟動的 node，且不在 PM2 管理清單內
+    $stale = Get-CimInstance Win32_Process -Filter "ProcessId=$portPid"
+    [int]$daemon = Get-Content (Join-Path $env:PM2_HOME 'pm2.pid')
+    [string]$list = Invoke-Step "node `"$($Config.DEPLOY_PM2_BIN)`" jlist"
+    if (-not $stale -or $stale.Name -ne 'node.exe' -or [int]$stale.ParentProcessId -ne $daemon -or $list -match "`"pid`":$portPid\b") {
+      throw "$port 埠被其他程式占用 (程序 $portPid $($stale.Name))，$app 目前是停止狀態，請先處理"
+    }
+    "  結束占用 $port 埠的殘留舊程序 $portPid"
+    Stop-Process -Id $portPid -Force
+    Start-Sleep -Seconds 2
+  }
+  [void](Invoke-Step "node `"$($Config.DEPLOY_PM2_BIN)`" start $app")
+
   [bool]$healthy = $false
-  [datetime]$deadline = (Get-Date).AddSeconds(60)
+  $deadline = (Get-Date).AddSeconds(45)
   while (-not $healthy -and (Get-Date) -lt $deadline) {
-    Start-Sleep -Seconds 3
+    Start-Sleep -Seconds 2
     $appPid = Get-AppPid
     $portPid = Get-PortPid $port
-    if ($portPid -ne 0 -and $portPid -ne $appPid) {
-      # 只結束上次重啟時殘留的舊程序：必須是同一個 PM2 服務啟動的 node，且不在 PM2 管理清單內
-      $stale = Get-CimInstance Win32_Process -Filter "ProcessId=$portPid"
-      [int]$daemon = Get-Content (Join-Path $env:PM2_HOME 'pm2.pid')
-      [string]$list = Invoke-Step "node `"$($Config.DEPLOY_PM2_BIN)`" jlist"
-      if ($stale -and $stale.Name -eq 'node.exe' -and [int]$stale.ParentProcessId -eq $daemon -and $list -notmatch "`"pid`":$portPid\b") {
-        "  結束占用 $port 埠的殘留舊程序 $portPid"
-        Stop-Process -Id $portPid -Force
-        Start-Sleep -Seconds 1
-        [void](Invoke-Step "node `"$($Config.DEPLOY_PM2_BIN)`" restart $app")
-      }
-      elseif ($stale) { throw "$port 埠被其他程式占用 (程序 $portPid $($stale.Name))，未處理" }
-      continue
-    }
-    if ($portPid -eq 0) { continue }
+    if ($portPid -eq 0 -or $portPid -ne $appPid) { continue }
     try { $healthy = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 "http://localhost:$port/api/health").StatusCode -eq 200 } catch { $healthy = $false }
   }
   if (-not $healthy) { throw "重新啟動後網站沒有正常回應，請查看 $dir\logs；更新前的版本是 $before" }
