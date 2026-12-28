@@ -58,9 +58,15 @@ test('新增考試：必填欄位與格式錯誤會指出欄位', () => {
   assert.equal(v({ memo: '' }), 'memo');
 });
 
-test('修改考試：不需名稱與項目，上下架依輸入', () => {
-  const data = validateExamInput({ ...valid, name: '', itemIds: undefined, isPublished: false }, { isCreate: false });
-  assert.equal(data.name, undefined);
+test('修改考試：可修改名稱，不需項目，上下架依輸入', () => {
+  const edit = (patch) => validateExamInput({ ...valid, itemIds: undefined, isPublished: false, ...patch }, { isCreate: false });
+  const data = edit({ name: '  新名稱 ' });
+  assert.equal(data.name, '新名稱');
+  assert.equal(data.itemIds, undefined);
+  assert.equal(fieldOf(() => edit({ name: ' ' })), 'name');
+  assert.equal(fieldOf(() => edit({ name: undefined })), 'name');
+  assert.equal(edit({ name: '字'.repeat(255) }).name.length, 255);
+  assert.equal(fieldOf(() => edit({ name: '字'.repeat(256) })), 'name');
   assert.equal(data.isPublished, false);
 });
 

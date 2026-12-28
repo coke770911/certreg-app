@@ -70,11 +70,12 @@ router.get('/exams/:id', async (req, res) => {
 // 修改考試 (對應 Manage/ThemeProcess 修改模式)
 router.put('/exams/:id', async (req, res) => {
   const id = examId(req);
-  await updateExam(id, req.body);
+  const { beforeName } = await updateExam(id, req.body);
   const exam = await getAdminExam(id);
+  const renamed = beforeName === exam.name ? '' : `原名稱「${beforeName}」，`;
   audit(req, 'admin', '修改考試', {
     target: `#${id} ${exam.name}`,
-    detail: `${exam.isPublished ? '上架' : '下架'}，名額 ${exam.capacity}，費用 ${exam.fee}`,
+    detail: `${renamed}${exam.isPublished ? '上架' : '下架'}，名額 ${exam.capacity}，費用 ${exam.fee}`,
   });
   res.json({ message: '修改成功!', exam });
 });

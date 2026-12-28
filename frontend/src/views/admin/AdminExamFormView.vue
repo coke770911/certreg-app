@@ -22,8 +22,10 @@
       <fieldset :disabled="readonly" class="space-y-6">
         <div>
           <label for="name" class="mb-1 block text-sm font-medium text-slate-700">考試名稱 <span class="text-rose-500">*</span></label>
-          <input v-if="isCreate" id="name" v-model="form.name" class="input" :class="ring('name')" maxlength="255" />
-          <p v-else class="font-medium text-slate-800">{{ exam.name }}</p>
+          <input id="name" v-model="form.name" class="input" :class="ring('name')" maxlength="255" />
+          <p v-if="exam?.canEdit && exam.appliedCount > 0" class="mt-1 text-xs text-slate-500">
+            修改後，已報名者的報名紀錄與繳費單也會顯示新名稱。
+          </p>
         </div>
 
         <div>
@@ -241,6 +243,7 @@ const ring = (field) => (errorField.value === field ? 'ring-2 ring-rose-300 bord
 
 function fillForm(data) {
   Object.assign(form, {
+    name: data.name,
     capacity: String(data.capacity),
     fee: String(data.fee),
     prices: Object.fromEntries(
@@ -291,6 +294,7 @@ async function load() {
 watch(() => props.id, load, { immediate: true });
 
 async function onSubmit() {
+  if (submitting.value) return;
   submitError.value = '';
   errorField.value = '';
   message.value = '';

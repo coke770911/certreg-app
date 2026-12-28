@@ -115,11 +115,22 @@ function validateApplyInput(input, exam) {
   };
 }
 
-function toApplicationDto(ap) {
+/**
+ * 報名紀錄顯示的考試名稱：一律以考試目前的名稱為準，管理端改名後立即反映；
+ * 考試資料不存在時才使用報名當下存入的名稱 (ap_rg_name)
+ * @param {{ ap_rg_name: string }} ap
+ * @param {{ rg_name: string } | null | undefined} rg
+ * @returns {string}
+ */
+function examNameOf(ap, rg) {
+  return String(rg?.rg_name ?? '').trim() || ap.ap_rg_name;
+}
+
+function toApplicationDto(ap, rg) {
   return {
     id: ap.ap_id,
     examId: ap.ap_rg_id,
-    examName: ap.ap_rg_name,
+    examName: examNameOf(ap, rg),
     itemId: ap.ap_le_id ?? null,
     item: ap.ap_le_name,
     fee: ap.ap_rg_money,
@@ -155,7 +166,7 @@ async function getApplyForm(examId, studentNo) {
       phone: contact.phone,
       email: contact.email,
     },
-    application: existing ? toApplicationDto(existing) : null,
+    application: existing ? toApplicationDto(existing, { rg_name: exam.name }) : null,
   };
 }
 
@@ -211,8 +222,8 @@ async function submitApplication(examId, studentNo, input) {
       { transaction }
     );
     await saveContactToProfile(studentNo, data, transaction);
-    return toApplicationDto(ap);
+    return toApplicationDto(ap, rg);
   });
 }
 
-module.exports = { PAY_STATUS, validateApplyInput, saveContactToProfile, getApplyForm, submitApplication };
+module.exports = { PAY_STATUS, examNameOf, validateApplyInput, saveContactToProfile, getApplyForm, submitApplication };

@@ -89,7 +89,7 @@ const RegPrice = sequelize.define(
   { ...legacy, tableName: 'RegPrice' }
 );
 
-// 報名紀錄 (報名當下的考試名稱、費用、個人資料皆以快照方式存入)
+// 報名紀錄 (報名當下的考試名稱、費用、個人資料皆以快照方式存入；顯示考試名稱時以 Registration.rg_name 為準)
 const Apply = sequelize.define(
   'Apply',
   {

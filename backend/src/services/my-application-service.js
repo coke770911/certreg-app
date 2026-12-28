@@ -13,7 +13,7 @@
 const { QueryTypes } = require('sequelize');
 const { sequelize, Apply, Registration } = require('../models');
 const { getExam } = require('./exam-service');
-const { PAY_STATUS, validateApplyInput, saveContactToProfile } = require('./application-service');
+const { PAY_STATUS, examNameOf, validateApplyInput, saveContactToProfile } = require('./application-service');
 const { toChineseAmount, toSlipDigits } = require('./chinese-amount');
 const { buildTwqrPayload, toQrSvg } = require('./twqr');
 const { resolveTwqrConfig } = require('../config/payment');
@@ -32,7 +32,7 @@ function toListItem(ap, rg, now = new Date()) {
   return {
     id: ap.ap_id,
     examId: ap.ap_rg_id,
-    examName: ap.ap_rg_name,
+    examName: examNameOf(ap, rg),
     item: ap.ap_le_name,
     fee: ap.ap_rg_money,
     discount: ap.ap_discount ?? null,
@@ -167,7 +167,8 @@ async function cancelMyApplication(id, studentNo) {
     const ap = await findOwnApplication(id, studentNo, transaction);
     await assertExamOpen(ap.ap_rg_id, transaction);
     await ap.update({ ap_is_del: true, ap_modifyDate: new Date() }, { transaction });
-    return { id: ap.ap_id, examId: ap.ap_rg_id, examName: ap.ap_rg_name, item: ap.ap_le_name };
+    const rg = await Registration.findByPk(ap.ap_rg_id, { transaction });
+    return { id: ap.ap_id, examId: ap.ap_rg_id, examName: examNameOf(ap, rg), item: ap.ap_le_name };
   });
 }
 
@@ -196,7 +197,7 @@ async function getTwqrPayment(id, studentNo) {
   const rg = await Registration.findByPk(ap.ap_rg_id);
   return {
     id: ap.ap_id,
-    examName: ap.ap_rg_name,
+    examName: examNameOf(ap, rg),
     item: ap.ap_le_name,
     studentNo: ap.ap_us_no,
     name: ap.ap_us_name,
@@ -219,7 +220,7 @@ async function buildDepositSlip(ap, payee) {
     name: ap.ap_us_name,
     phone: ap.ap_us_phone,
     email: ap.ap_us_email,
-    examName: ap.ap_rg_name,
+    examName: examNameOf(ap, rg),
     item: ap.ap_le_name,
     amount: ap.ap_rg_money,
     amountChinese: toChineseAmount(ap.ap_rg_money),
@@ -231,6 +232,7 @@ async function buildDepositSlip(ap, payee) {
 
 module.exports = {
   formatScore,
+  toListItem,
   listMyApplications,
   getMyApplication,
   updateMyApplication,

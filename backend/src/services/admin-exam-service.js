@@ -99,15 +99,15 @@ function parseDateTime(value, { field, emptyMessage }) {
 
 const toBool = (value) => value === true || value === 1 || value === '1' || value === 'true';
 
-/** 檢查考試資料；isCreate 時另需名稱與考試項目 */
+/** 檢查考試資料；isCreate 時另需考試項目 */
 function validateExamInput(input = {}, { isCreate }) {
   const data = {};
 
-  if (isCreate) {
-    data.name = text(input.name);
-    if (!data.name) fail('請輸入考試名稱!', 'name');
-    if (data.name.length > 255) fail('考試名稱不可超過 255 字', 'name');
+  data.name = text(input.name);
+  if (!data.name) fail('請輸入考試名稱!', 'name');
+  if (data.name.length > 255) fail('考試名稱不可超過 255 字', 'name');
 
+  if (isCreate) {
     const itemIds = Array.isArray(input.itemIds) ? input.itemIds : [];
     data.itemIds = [...new Set(itemIds.map((v) => Number(v)))];
     if (data.itemIds.length === 0) fail('請選擇考試項目!', 'itemIds');
@@ -180,15 +180,23 @@ async function createExam(input, creator) {
   });
 }
 
-/** 修改考試 (名稱與考試項目不可修改，與舊系統相同) */
+/**
+ * 修改考試 (考試項目不可修改，與舊系統相同)
+ * 改名後，已報名者的報名紀錄與繳費單也會顯示新名稱 (顯示時取考試目前的名稱)
+ * @param {number} id
+ * @param {Record<string, unknown>} input
+ * @returns {Promise<{ beforeName: string }>} 修改前的考試名稱 (供日誌記錄)
+ */
 async function updateExam(id, input) {
   const data = validateExamInput(input, { isCreate: false });
-  await sequelize.transaction(async (transaction) => {
+  return sequelize.transaction(async (transaction) => {
     const rg = await Registration.findByPk(id, { transaction });
     if (!rg) throw new AppError(404, '找不到此考試');
     if (rg.rg_endDate < new Date()) throw new AppError(409, '考試已結束，無法修改');
+    const beforeName = text(rg.rg_name);
     await rg.update(
       {
+        rg_name: data.name,
         rg_startDate: data.startDate,
         rg_endDate: data.endDate,
         rg_applyEndDate: data.applyEndDate,
@@ -205,6 +213,7 @@ async function updateExam(id, input) {
       const links = await LinkRgLe.findAll({ where: { lk_rg_id: rg.rg_id }, transaction });
       await replacePrices(rg.rg_id, parsePrices(input.prices, links.map((l) => l.lk_le_id), data.fee), transaction);
     }
+    return { beforeName };
   });
 }
 

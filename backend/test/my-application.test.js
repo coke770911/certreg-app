@@ -7,7 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { toChineseAmount, toSlipDigits } = require('../src/services/chinese-amount');
-const { formatScore } = require('../src/services/my-application-service');
+const { formatScore, toListItem, buildDepositSlip } = require('../src/services/my-application-service');
 const { resolvePaymentConfig } = require('../src/config/payment');
 
 test('金額轉中文大寫', () => {
@@ -53,4 +53,19 @@ test('繳費單設定：帳號需為 14 碼並拆成 單位別/科目/編號/檢
   ]);
   assert.throws(() => resolvePaymentConfig({ ...env, PAY_BANK_ACCOUNT: '12345' }), /繳費單設定未完成/);
   assert.throws(() => resolvePaymentConfig({ PAY_BANK_ACCOUNT: '12345678901234' }), /繳費單設定未完成/);
+});
+
+test('考試名稱：以考試目前的名稱為準，考試不存在時才用報名當下的名稱', async () => {
+  const ap = { ap_id: 1, ap_rg_id: 2, ap_rg_name: '舊名稱', ap_rg_money: 100 };
+  assert.equal(toListItem(ap, { rg_name: ' 新名稱 ' }).examName, '新名稱');
+  assert.equal(toListItem(ap, null).examName, '舊名稱');
+
+  const { Registration } = require('../src/models');
+  const original = Registration.findByPk;
+  Registration.findByPk = async () => ({ rg_name: '新名稱', rg_applyEndDate: null });
+  try {
+    assert.equal((await buildDepositSlip(ap, {})).examName, '新名稱');
+  } finally {
+    Registration.findByPk = original;
+  }
 });
