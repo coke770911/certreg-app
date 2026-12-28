@@ -48,7 +48,7 @@
     </main>
 
     <footer class="print:hidden border-t border-slate-200 py-4 text-center text-sm text-slate-500">
-      © {{ year }} 證照報名系統
+      © {{ year }} 證照報名系統 <span class="ml-1">v{{ appVersion }}</span>
     </footer>
   </div>
 </template>
@@ -61,6 +61,8 @@ import { auth, logout } from '@/auth';
 const route = useRoute();
 const router = useRouter();
 const year = new Date().getFullYear();
+/** @type {string} */
+const appVersion = import.meta.env.VITE_APP_VERSION;
 
 // 「管理」連結：有考試管理權限進考試列表，只有系統管理權限進系統資訊
 const adminHome = computed(() => {

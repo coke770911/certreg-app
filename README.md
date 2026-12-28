@@ -1,6 +1,6 @@
 # 證照報名系統 (certreg-app)
 
-> 目前版本：`0.1.13`（每次 push 前以 `npm run version:bump` 遞增，規則見下方「版本號」）
+> 目前版本：`1.0.0`（每次 push 前以 `npm run version:bump` 遞增，規則見下方「版本號」）
 
 將舊有 PHP 證照報名系統（`D:\project\lrs`，CodeIgniter 3）重構為 Node.js + Vue 3 架構。
 
@@ -139,7 +139,7 @@ npm run deploy:prod    # 部署並備份
 
 - `z` 每次 +1；`z` 超過 30 時歸零、`y` +1；`y` 超過 20 時歸零、`x` +1。例：`0.1.30` → `0.2.0`、`0.20.30` → `1.0.0`。
 - 會同步更新根目錄、`backend`、`frontend` 的 `package.json` 與 `package-lock.json`，以及本文件開頭的「目前版本」。三份 `package.json` 版本不一致時會拒絕執行。
-- 「系統資訊」頁顯示的版本即 `backend/package.json` 的版本。
+- 「系統資訊」頁顯示的版本即 `backend/package.json` 的版本；所有頁面的頁尾也會顯示版本號（編譯前端時由 `frontend/package.json` 帶入，遞增版本後需重新編譯，部署腳本會自動處理）。
 - push 順序：遞增版本號 → 更新 README → 提交 → push。
 
 ## 環境變數
