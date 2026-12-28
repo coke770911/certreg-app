@@ -1,6 +1,6 @@
 # 證照報名系統 (certreg-app)
 
-> 目前版本：`0.1.11`（每次 push 前以 `npm run version:bump` 遞增，規則見下方「版本號」）
+> 目前版本：`0.1.12`（每次 push 前以 `npm run version:bump` 遞增，規則見下方「版本號」）
 
 將舊有 PHP 證照報名系統（`D:\project\lrs`，CodeIgniter 3）重構為 Node.js + Vue 3 架構。
 
@@ -45,7 +45,7 @@ certreg-app/
       ├─ config/auth.js    登入驗證設定
       ├─ config/port.js    服務通訊埠 (以 .env 的 PORT 為準)
       ├─ config/storage.js 本機資料目錄（DATA_DIR）
-      ├─ middleware/       登入狀態、登入失敗次數限制
+      ├─ middleware/       登入狀態、登入失敗次數限制、安全標頭
       ├─ models/           Sequelize 模型（對應舊資料表）
       ├─ services/         商業邏輯與查詢
       └─ routes/           API 路由（掛載於 /api）
@@ -243,6 +243,21 @@ npm run deploy:prod    # 部署並備份
   | 錯誤 | 伺服器 500 錯誤與未攔截的例外，含堆疊（只有系統管理員看得到） |
 
   日誌不記錄密碼、身分證字號等個資，只記錄帳號、來源 IP、對象與操作摘要。
+
+## 網站安全標頭
+
+由 `backend/src/middleware/security-headers.js` 統一加在所有回應（頁面、靜態檔、API、錯誤回應），不需在 Nginx 重複設定：
+
+| 項目 | 標頭 | 設定 |
+| --- | --- | --- |
+| HSTS | `Strict-Transport-Security` | `max-age=31536000`（一年內只用 HTTPS；不含子網域） |
+| CSP | `Content-Security-Policy` | 只允許載入本站內容；圖片另允許 `data:`（登入驗證碼） |
+| 防內嵌 | `X-Frame-Options`、CSP `frame-ancestors` | `DENY`／`'none'`，任何網站都不能以 iframe 嵌入 |
+| 防類型誤判 | `X-Content-Type-Options` | `nosniff` |
+| 來源政策 | `Referrer-Policy` | `same-origin`，連到外部網站時不送出本站網址 |
+
+- 日後前端若要引用外部網址（CDN、分析工具、外部圖片等）或行內 script／style，須先在 `CSP_DIRECTIVES` 放行，否則會被瀏覽器擋下。
+- Nginx 自行產生的回應（80 埠轉址、後端停止時的 502 頁面）不經過本系統，不會帶有這些標頭。
 
 ## 資料庫安全規則（重要）
 

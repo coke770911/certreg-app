@@ -14,6 +14,7 @@ const express = require('express');
 const cookieParser = require('cookie-parser');
 const apiRouter = require('./routes');
 const { authenticate } = require('./middleware/auth');
+const { securityHeaders } = require('./middleware/security-headers');
 const { logError } = require('./services/audit-log');
 
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
@@ -24,6 +25,9 @@ const app = express();
 app.disable('x-powered-by');
 // 部署於 IIS / Nginx 等反向代理之後時，需信任代理才能取得正確的來源 IP 與 HTTPS 狀態
 if (process.env.TRUST_PROXY) app.set('trust proxy', process.env.TRUST_PROXY);
+
+// 安全標頭須放在最前面，讓所有回應 (含錯誤) 都帶有標頭
+app.use(securityHeaders);
 
 // API 只接受 JSON，不解析傳統表單，降低跨站表單送出的風險
 app.use(express.json({ limit: '1mb' }));
