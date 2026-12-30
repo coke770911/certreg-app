@@ -97,6 +97,30 @@ function parseDateTime(value, { field, emptyMessage }) {
   return date;
 }
 
+// 考試與報名截止時間可設定的範圍 (含起訖，台北時間)；調整時 frontend/src/components/DateTimeInput.vue 要一起改
+const EXAM_TIME_RANGE = Object.freeze({ min: '07:00', max: '21:00' });
+
+/**
+ * 檢查時間是否在可設定的範圍內；與修改前相同的時間不檢查 (舊考試可能超出範圍，仍可修改其他欄位)
+ * @param {{ startDate: Date, endDate: Date, applyEndDate: Date }} data
+ * @param {{ startDate?: Date, endDate?: Date, applyEndDate?: Date }} [before] 修改前的時間
+ * @returns {void}
+ */
+function assertTimeRange(data, before = {}) {
+  const { min, max } = EXAM_TIME_RANGE;
+  const minuteOf = (date) => Math.floor(date.getTime() / 60000);
+  for (const [field, label] of [
+    ['startDate', '考試起始時間'],
+    ['endDate', '考試結束時間'],
+    ['applyEndDate', '報名截止時間'],
+  ]) {
+    const date = data[field];
+    if (before[field] && minuteOf(before[field]) === minuteOf(date)) continue;
+    const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+    if (time < min || time > max) fail(`${label}必須介於 ${min} ~ ${max}`, field);
+  }
+}
+
 const toBool = (value) => value === true || value === 1 || value === '1' || value === 'true';
 
 /** 檢查考試資料；isCreate 時另需考試項目 */
@@ -148,6 +172,7 @@ function validateExamInput(input = {}, { isCreate }) {
 /** 新增考試 (含考試項目) */
 async function createExam(input, creator) {
   const data = validateExamInput(input, { isCreate: true });
+  assertTimeRange(data);
   return sequelize.transaction(async (transaction) => {
     const found = await License.count({
       where: { le_id: { [Op.in]: data.itemIds }, le_is_del: false },
@@ -193,6 +218,7 @@ async function updateExam(id, input) {
     const rg = await Registration.findByPk(id, { transaction });
     if (!rg) throw new AppError(404, '找不到此考試');
     if (rg.rg_endDate < new Date()) throw new AppError(409, '考試已結束，無法修改');
+    assertTimeRange(data, { startDate: rg.rg_startDate, endDate: rg.rg_endDate, applyEndDate: rg.rg_applyEndDate });
     const beforeName = text(rg.rg_name);
     await rg.update(
       {
@@ -430,6 +456,7 @@ async function setLicenseHidden(id, hidden) {
 module.exports = {
   sortOtherLast,
   validateExamInput,
+  assertTimeRange,
   listAllExams,
   getAdminExam,
   createExam,

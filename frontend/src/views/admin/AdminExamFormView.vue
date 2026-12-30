@@ -19,7 +19,7 @@
       <p v-if="message" class="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700" role="status">{{ message }}</p>
       <p v-if="exam && !exam.canEdit" class="rounded-xl bg-slate-100 p-3 text-sm text-slate-600">考試已結束，資料無法修改。</p>
 
-      <fieldset :disabled="readonly" class="space-y-6">
+      <fieldset :disabled="readonly" class="min-w-0 space-y-6">
         <div>
           <label for="name" class="mb-1 block text-sm font-medium text-slate-700">考試名稱 <span class="text-rose-500">*</span></label>
           <input id="name" v-model="form.name" class="input" :class="ring('name')" maxlength="255" />
@@ -68,7 +68,7 @@
           <p v-else class="text-slate-800">{{ exam.items.map((i) => i.name).join('、') }}</p>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label for="capacity" class="mb-1 block text-sm font-medium text-slate-700">報名人數限制 <span class="text-rose-500">*</span></label>
             <input id="capacity" v-model="form.capacity" inputmode="numeric" class="input" :class="ring('capacity')" />
@@ -79,15 +79,15 @@
           </div>
           <div>
             <label for="startDate" class="mb-1 block text-sm font-medium text-slate-700">考試起始時間 <span class="text-rose-500">*</span></label>
-            <input id="startDate" v-model="form.startDate" type="datetime-local" class="input" :class="ring('startDate')" />
+            <DateTimeInput id="startDate" v-model="form.startDate" label="考試起始時間" :input-class="ring('startDate')" />
           </div>
           <div>
             <label for="endDate" class="mb-1 block text-sm font-medium text-slate-700">考試結束時間 <span class="text-rose-500">*</span></label>
-            <input id="endDate" v-model="form.endDate" type="datetime-local" class="input" :class="ring('endDate')" />
+            <DateTimeInput id="endDate" v-model="form.endDate" label="考試結束時間" :input-class="ring('endDate')" />
           </div>
           <div>
             <label for="applyEndDate" class="mb-1 block text-sm font-medium text-slate-700">報名截止時間 <span class="text-rose-500">*</span></label>
-            <input id="applyEndDate" v-model="form.applyEndDate" type="datetime-local" class="input" :class="ring('applyEndDate')" />
+            <DateTimeInput id="applyEndDate" v-model="form.applyEndDate" label="報名截止時間" :input-class="ring('applyEndDate')" />
           </div>
         </div>
 
@@ -190,6 +190,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { apiGet, apiPost, apiPut } from '@/api';
 import { toDateTimeLocal } from '@/format';
+import DateTimeInput from '@/components/DateTimeInput.vue';
 
 const props = defineProps({ id: { type: String, default: null } });
 const router = useRouter();

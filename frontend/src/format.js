@@ -54,7 +54,7 @@ export function formatFeeRange(exam) {
 // 同一場考試的項目是否不同價 (不同價時才在項目旁標示價格)
 export const hasItemPrices = (exam) => (exam.feeMin ?? exam.fee) !== (exam.feeMax ?? exam.fee);
 
-// <input type="datetime-local"> 使用的值 (台北時間)，例如 2026-12-01T09:00
+// DateTimeInput 元件使用的值 (台北時間)，例如 2026-12-01T09:00
 export function toDateTimeLocal(value) {
   if (!value) return '';
   const parts = Object.fromEntries(

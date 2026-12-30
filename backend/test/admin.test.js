@@ -6,7 +6,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateExamInput, sortOtherLast } = require('../src/services/admin-exam-service');
+const { validateExamInput, assertTimeRange, sortOtherLast } = require('../src/services/admin-exam-service');
 const { requirePermission } = require('../src/middleware/auth');
 
 const valid = {
@@ -82,4 +82,16 @@ test('管理端權限：未登入 401、代理登入 403', async () => {
 test('證照分類：「其他」排在最後，其餘維持原順序', () => {
   const groups = [{ lg_name: 'PMA' }, { lg_name: ' 其他 ' }, { lg_name: 'ITS' }, { lg_name: 'MCF' }];
   assert.deepEqual(sortOtherLast(groups).map((g) => g.lg_name.trim()), ['PMA', 'ITS', 'MCF', '其他']);
+});
+
+test('考試時間限 07:00 ~ 21:00，與修改前相同的時間不受限', () => {
+  const at = (time) => new Date(`2026-12-01T${time}:00`);
+  const data = (patch) => ({ startDate: at('07:00'), endDate: at('21:00'), applyEndDate: at('15:30'), ...patch });
+  assert.doesNotThrow(() => assertTimeRange(data({})));
+  assert.equal(fieldOf(() => assertTimeRange(data({ startDate: at('06:59') }))), 'startDate');
+  assert.equal(fieldOf(() => assertTimeRange(data({ endDate: at('21:01') }))), 'endDate');
+  assert.equal(fieldOf(() => assertTimeRange(data({ applyEndDate: at('23:30') }))), 'applyEndDate');
+  // 舊考試 22:30 結束：沒改時間可以儲存，改成其他超出範圍的時間則不行
+  assert.doesNotThrow(() => assertTimeRange(data({ endDate: at('22:30') }), data({ endDate: at('22:30') })));
+  assert.equal(fieldOf(() => assertTimeRange(data({ endDate: at('22:00') }), data({ endDate: at('22:30') }))), 'endDate');
 });
