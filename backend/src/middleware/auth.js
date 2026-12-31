@@ -33,9 +33,9 @@ function requireAuth(req, res, next) {
 /**
  * 管理端權限檢查 (權限由「權限設定」頁維護，見 services/permission-service.js)。
  * 每次請求都重新計算，權限被移除後立即失效；代理學生登入時不具任何管理權限。
- * @param {'manage'|'system'} role
+ * @param {...('manage'|'system')} roles 具備其中任一項權限即可通過
  */
-function requirePermission(role) {
+function requirePermission(...roles) {
   return async (req, res, next) => {
     if (!req.auth) return next(new AppError(401, '請先登入'));
     if (req.auth.impersonatedBy) return next(new AppError(403, '代理登入時無法使用管理功能'));
@@ -43,7 +43,9 @@ function requirePermission(role) {
     const { ROLES, getPermissionsFor } = require('../services/permission-service');
     const user = await UserData.findOne({ attributes: ['us_no', 'us_logid'], where: { us_no: req.auth.studentNo } });
     const permissions = getPermissionsFor(user);
-    if (!permissions.includes(role)) return next(new AppError(403, `您沒有「${ROLES[role].label}」權限`));
+    if (!roles.some((role) => permissions.includes(role))) {
+      return next(new AppError(403, `您沒有${roles.map((role) => `「${ROLES[role].label}」`).join('或')}權限`));
+    }
     req.permissions = permissions;
     next();
   };

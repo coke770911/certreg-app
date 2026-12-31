@@ -4,6 +4,7 @@
  * 管理端 API (/api/admin/*)，需具備「考試管理」權限；所有異動皆寫入系統日誌
  */
 
+const path = require('node:path');
 const express = require('express');
 const { requirePermission } = require('../middleware/auth');
 const { audit } = require('../services/audit-log');
@@ -35,6 +36,17 @@ const { resolvePaymentConfig } = require('../config/payment');
 const { parseId } = require('./params');
 
 const router = express.Router();
+
+/** 管理者操作說明 (版控內的 docs/，不放在 public，須有管理權限才能下載) */
+const MANUAL_FILENAME = '證照報名系統_管理者操作說明.pdf';
+const MANUAL_PATH = path.resolve(__dirname, '../../../docs', MANUAL_FILENAME);
+
+// 下載操作手冊：考試管理或系統管理任一權限皆可，因此放在下方「考試管理」檢查之前
+router.get('/manual', requirePermission('manage', 'system'), (req, res, next) => {
+  res.download(MANUAL_PATH, MANUAL_FILENAME, { headers: { 'Cache-Control': 'private, no-cache' } }, (err) => {
+    if (err && !res.headersSent) next(err);
+  });
+});
 
 router.use(requirePermission('manage'));
 

@@ -49,6 +49,10 @@
 
     <footer class="print:hidden border-t border-slate-200 py-4 text-center text-sm text-slate-500">
       © {{ year }} 證照報名系統 <span class="ml-1">v{{ appVersion }}</span>
+      <template v-if="adminHome && route.path.startsWith('/admin')">
+        <span class="mx-2 text-slate-300" aria-hidden="true">|</span>
+        <a href="/api/admin/manual" class="text-brand-600 hover:underline" download>操作手冊下載 (PDF)</a>
+      </template>
     </footer>
   </div>
 </template>
